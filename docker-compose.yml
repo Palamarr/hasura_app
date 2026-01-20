@@ -1,0 +1,43 @@
+version: '3'
+
+services:
+  postgres:
+    image: postgres:14
+    restart: always
+
+    
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+    
+
+  hasura:
+    image: hasura/graphql-engine:latest.cli-migrations-v2.ubi
+    restart: always
+    depends_on:
+      - postgres
+    ports:
+      - "8080:8080"
+
+    environment:
+      HASURA_GRAPHQL_DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      HASURA_GRAPHQL_METADATA_DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/metadata_db
+      HASURA_GRAPHQL_ENABLE_CONSOLE: "true"
+      HASURA_GRAPHQL_ADMIN_SECRETS: ${HASURA_GRAPHQL_ADMIN_SECRETS}
+  proxy:
+    image: nginx:alpine
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - hasura
+    volumes:
+     - ./proxy/nginx.conf:/etc/nginx/nginx.conf:ro
+     - ./htpasswd/.htpasswd:/etc/nginx/.htpasswd:ro
+volumes:
+  pgdata:
